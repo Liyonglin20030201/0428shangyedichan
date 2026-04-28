@@ -13,6 +13,9 @@ const FinancePage = lazy(() => import('@/pages/finance'));
 const WorkOrdersPage = lazy(() => import('@/pages/workOrders'));
 const UsersPage = lazy(() => import('@/pages/users'));
 const SettingsPage = lazy(() => import('@/pages/settings'));
+const ParkingPage = lazy(() => import('@/pages/parking'));
+const EnergyPage = lazy(() => import('@/pages/energy'));
+const AnnouncementPage = lazy(() => import('@/pages/announcement'));
 
 // 路由守卫组件
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -81,6 +84,30 @@ const router = createBrowserRouter([
         element: (
           <Suspense fallback={<LoadingFallback />}>
             <WorkOrdersPage />
+          </Suspense>
+        )
+      },
+      {
+        path: 'parking',
+        element: (
+          <Suspense fallback={<LoadingFallback />}>
+            <ParkingPage />
+          </Suspense>
+        )
+      },
+      {
+        path: 'energy',
+        element: (
+          <Suspense fallback={<LoadingFallback />}>
+            <EnergyPage />
+          </Suspense>
+        )
+      },
+      {
+        path: 'announcements',
+        element: (
+          <Suspense fallback={<LoadingFallback />}>
+            <AnnouncementPage />
           </Suspense>
         )
       },

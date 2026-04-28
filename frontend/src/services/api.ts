@@ -3,7 +3,10 @@ import {
   LoginResponse, User, Building, Floor, Unit, Tenant, LeaseContract, 
   Bill, Payment, Invoice, WorkOrder,
   PaginationParams, PaginationResponse,
-  DashboardStats, RentTrendItem, BuildingOccupancy, UnitStatusDistribution
+  DashboardStats, RentTrendItem, BuildingOccupancy, UnitStatusDistribution,
+  ParkingSpace, ParkingLease, ParkingTempRecord, ParkingStats,
+  EnergyMeter, EnergyReading, EnergyRate, EnergyAlert, EnergyStats,
+  Announcement, Message, Feedback, Notification, MessageStats
 } from '@/types';
 
 // ==================== 认证相关 ====================
@@ -234,4 +237,133 @@ export const dashboardApi = {
   
   getExpiryAlerts: () =>
     request.get<{ expiringContracts: LeaseContract[]; overdueBills: Bill[] }>('/dashboard/expiry-alerts'),
+};
+
+// ==================== 停车管理 ====================
+
+export const parkingApi = {
+  // 车位
+  getSpaces: (params?: PaginationParams & { buildingId?: number; spaceType?: string; status?: string; keyword?: string }) =>
+    request.get<PaginationResponse<ParkingSpace>>('/parking/spaces', { params }),
+  
+  getSpaceById: (id: number) =>
+    request.get<ParkingSpace>(`/parking/spaces/${id}`),
+  
+  createSpace: (data: Partial<ParkingSpace>) =>
+    request.post<{ message: string; data: ParkingSpace }>('/parking/spaces', data),
+  
+  updateSpace: (id: number, data: Partial<ParkingSpace>) =>
+    request.put<{ message: string; data: ParkingSpace }>(`/parking/spaces/${id}`, data),
+  
+  deleteSpace: (id: number) =>
+    request.delete(`/parking/spaces/${id}`),
+  
+  // 月租绑定
+  getLeases: (params?: PaginationParams & { tenantId?: number; parkingSpaceId?: number; status?: string; keyword?: string }) =>
+    request.get<PaginationResponse<ParkingLease>>('/parking/leases', { params }),
+  
+  createLease: (data: Partial<ParkingLease>) =>
+    request.post<{ message: string; data: ParkingLease }>('/parking/leases', data),
+  
+  terminateLease: (id: number, data?: { reason?: string }) =>
+    request.post(`/parking/leases/${id}/terminate`, data),
+  
+  // 临时停车
+  getTempRecords: (params?: PaginationParams & { plateNumber?: string; status?: string; startDate?: string; endDate?: string }) =>
+    request.get<PaginationResponse<ParkingTempRecord>>('/parking/temp-records', { params }),
+  
+  createTempEntry: (data: { parkingSpaceId?: number; plateNumber: string; enterTime?: string }) =>
+    request.post<{ message: string; data: ParkingTempRecord }>('/parking/temp-records', data),
+  
+  processTempExit: (id: number, data?: { exitTime?: string }) =>
+    request.post<{ message: string; data: ParkingTempRecord; qrData?: any }>(`/parking/temp-records/${id}/exit`, data),
+  
+  confirmTempPayment: (id: number, data?: { paymentMethod?: string; paidAmount?: number }) =>
+    request.post(`/parking/temp-records/${id}/pay`, data),
+  
+  // 统计
+  getStats: () =>
+    request.get<ParkingStats>('/parking/stats'),
+};
+
+// ==================== 能耗管理 ====================
+
+export const energyApi = {
+  // 表具
+  getMeters: (params?: PaginationParams & { unitId?: number; tenantId?: number; meterType?: string; status?: string; keyword?: string }) =>
+    request.get<PaginationResponse<EnergyMeter>>('/energy/meters', { params }),
+  
+  createMeter: (data: Partial<EnergyMeter>) =>
+    request.post<{ message: string; data: EnergyMeter }>('/energy/meters', data),
+  
+  // 抄表
+  getReadings: (params?: PaginationParams & { meterId?: number; billPeriod?: string; status?: string; startDate?: string; endDate?: string }) =>
+    request.get<PaginationResponse<EnergyReading>>('/energy/readings', { params }),
+  
+  createReading: (data: Partial<EnergyReading>) =>
+    request.post<{ message: string; data: EnergyReading; hasAnomalies?: boolean; anomalies?: any[] }>('/energy/readings', data),
+  
+  // 告警
+  getAlerts: (params?: PaginationParams & { meterId?: number; alertType?: string; status?: string; alertLevel?: string }) =>
+    request.get<PaginationResponse<EnergyAlert>>('/energy/alerts', { params }),
+  
+  createWorkOrderFromAlert: (alertId: number) =>
+    request.post<{ message: string; workOrderId: number; workOrderNo: string }>(`/energy/alerts/${alertId}/create-work-order`),
+  
+  // 费率
+  getRates: (params?: { energyType?: string; isActive?: boolean }) =>
+    request.get<{ data: EnergyRate[] }>('/energy/rates', { params }),
+  
+  createRate: (data: Partial<EnergyRate>) =>
+    request.post<{ message: string; data: EnergyRate }>('/energy/rates', data),
+  
+  // 统计
+  getStats: (params?: { period?: string; year?: number; month?: number; unitId?: number; tenantId?: number }) =>
+    request.get<EnergyStats>('/energy/stats', { params }),
+};
+
+// ==================== 公告沟通 ====================
+
+export const announcementApi = {
+  // 公告
+  getAnnouncements: (params?: PaginationParams & { announcementType?: string; status?: string; priority?: string; isPopup?: boolean; keyword?: string }) =>
+    request.get<PaginationResponse<Announcement>>('/announcements/announcements', { params }),
+  
+  getAnnouncementById: (id: number) =>
+    request.get<Announcement>(`/announcements/announcements/${id}`),
+  
+  createAnnouncement: (data: Partial<Announcement>) =>
+    request.post<{ message: string; data: Announcement }>('/announcements/announcements', data),
+  
+  // 消息
+  getMessages: (params?: PaginationParams & { messageType?: string; isRead?: boolean; receiverType?: string; receiverId?: number; keyword?: string }) =>
+    request.get<PaginationResponse<Message>>('/announcements/messages', { params }),
+  
+  markMessageRead: (id: number, data?: { confirm?: boolean }) =>
+    request.post(`/announcements/messages/${id}/read`, data),
+  
+  // 反馈
+  getFeedbacks: (params?: PaginationParams & { feedbackType?: string; status?: string; priority?: string; tenantId?: number; assigneeId?: number; keyword?: string }) =>
+    request.get<PaginationResponse<Feedback>>('/announcements/feedbacks', { params }),
+  
+  createFeedback: (data: Partial<Feedback>) =>
+    request.post<{ message: string; data: Feedback }>('/announcements/feedbacks', data),
+  
+  assignFeedback: (id: number, data: { assigneeId: number }) =>
+    request.post(`/announcements/feedbacks/${id}/assign`, data),
+  
+  replyFeedback: (id: number, data: { content: string; attachments?: any[]; resolve?: boolean }) =>
+    request.post(`/announcements/feedbacks/${id}/reply`, data),
+  
+  // 催缴通知
+  createArrearsNotification: (data: { billIds: number[]; channels?: string[] }) =>
+    request.post<{ message: string; data: any[] }>('/announcements/arrears-notification', data),
+  
+  // 通知记录
+  getNotifications: (params?: PaginationParams & { notificationType?: string; triggerType?: string; status?: string; receiverId?: number }) =>
+    request.get<PaginationResponse<Notification>>('/announcements/notifications', { params }),
+  
+  // 统计
+  getStats: () =>
+    request.get<MessageStats>('/announcements/stats'),
 };

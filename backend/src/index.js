@@ -10,6 +10,9 @@ const leaseRoutes = require('./routes/leaseRoutes');
 const financeRoutes = require('./routes/financeRoutes');
 const workOrderRoutes = require('./routes/workOrderRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
+const parkingRoutes = require('./routes/parkingRoutes');
+const energyRoutes = require('./routes/energyRoutes');
+const announcementRoutes = require('./routes/announcementRoutes');
 
 const { User } = require('./models');
 const bcrypt = require('bcryptjs');
@@ -30,6 +33,9 @@ app.use('/api/leases', leaseRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/work-orders', workOrderRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/parking', parkingRoutes);
+app.use('/api/energy', energyRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // 健康检查
 app.get('/api/health', (req, res) => {

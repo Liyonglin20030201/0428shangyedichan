@@ -10,7 +10,10 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   LogoutOutlined,
-  SettingOutlined
+  SettingOutlined,
+  CarOutlined,
+  ThunderboltOutlined,
+  BellOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store';
@@ -58,6 +61,21 @@ const MainLayout: React.FC = () => {
         key: '/work-orders',
         icon: <ToolOutlined />,
         label: '工单管理'
+      },
+      {
+        key: '/parking',
+        icon: <CarOutlined />,
+        label: '停车管理'
+      },
+      {
+        key: '/energy',
+        icon: <ThunderboltOutlined />,
+        label: '能耗管理'
+      },
+      {
+        key: '/announcements',
+        icon: <BellOutlined />,
+        label: '公告沟通'
       }
     ];
 
