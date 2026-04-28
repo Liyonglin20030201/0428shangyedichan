@@ -140,6 +140,9 @@ export const leaseApi = {
   
   getBillById: (id: number) =>
     request.get<Bill>(`/leases/bills/${id}`),
+  
+  createBill: (data: Partial<Bill>) =>
+    request.post<{ message: string; data: Bill }>('/leases/bills', data),
 };
 
 // ==================== 财务管理 ====================

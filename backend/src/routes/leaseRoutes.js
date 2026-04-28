@@ -51,4 +51,7 @@ router.get('/bills', leaseController.getBills);
 // 获取账单详情
 router.get('/bills/:id', leaseController.getBillById);
 
+// 创建账单（物业运营）
+router.post('/bills', requireProperty, leaseController.createBill);
+
 module.exports = router;

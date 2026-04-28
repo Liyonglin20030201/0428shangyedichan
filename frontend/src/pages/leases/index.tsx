@@ -86,6 +86,9 @@ const LeasesPage: React.FC = () => {
   const [vacantUnits, setVacantUnits] = useState<(Unit & { unitBuilding?: Building; floor?: Floor })[]>([]);
   const [contractDetailVisible, setContractDetailVisible] = useState(false);
   const [viewingContract, setViewingContract] = useState<LeaseContract | null>(null);
+  const [renewModalVisible, setRenewModalVisible] = useState(false);
+  const [renewingContract, setRenewingContract] = useState<LeaseContract | null>(null);
+  const [renewForm] = Form.useForm();
 
   // 账单状态
   const [bills, setBills] = useState<Bill[]>([]);
@@ -316,6 +319,15 @@ const LeasesPage: React.FC = () => {
           >
             详情
           </Button>
+          {(record.status === 'active' || record.status === 'expired') && isProperty && (
+            <Button 
+              type="link" 
+              icon={<RedoOutlined />} 
+              onClick={() => handleRenewContract(record)}
+            >
+              续约
+            </Button>
+          )}
           {record.status === 'active' && isProperty && (
             <Popconfirm
               title="确定要解约吗？"
@@ -464,6 +476,40 @@ const LeasesPage: React.FC = () => {
       fetchVacantUnits();
     } catch (error) {
       console.error('保存合同失败:', error);
+    }
+  };
+
+  // 续约操作
+  const handleRenewContract = (contract: LeaseContract) => {
+    setRenewingContract(contract);
+    renewForm.resetFields();
+    // 设置默认值：新结束日期为原结束日期加一年
+    if (contract.endDate) {
+      const endDate = dayjs(contract.endDate);
+      renewForm.setFieldsValue({
+        newMonthlyRent: contract.monthlyRent,
+        description: `续约合同 - 原合同号: ${contract.contractNo}`
+      });
+    }
+    setRenewModalVisible(true);
+  };
+
+  const handleRenewSubmit = async (values: any) => {
+    try {
+      const data = {
+        newEndDate: values.newEndDate.format('YYYY-MM-DD'),
+        newMonthlyRent: values.newMonthlyRent,
+        description: values.description
+      };
+
+      if (renewingContract) {
+        await leaseApi.renewContract(renewingContract.id, data);
+        message.success('续约成功');
+        setRenewModalVisible(false);
+        fetchContracts();
+      }
+    } catch (error) {
+      console.error('续约失败:', error);
     }
   };
 
@@ -834,6 +880,70 @@ const LeasesPage: React.FC = () => {
             </Button>
             <Button type="primary" htmlType="submit">
               确定
+            </Button>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 续约模态框 */}
+      <Modal
+        title="续约合同"
+        open={renewModalVisible}
+        onCancel={() => setRenewModalVisible(false)}
+        footer={null}
+        width={500}
+      >
+        {renewingContract && (
+          <div style={{ marginBottom: 16 }}>
+            <Descriptions bordered column={1} size="small">
+              <Descriptions.Item label="原合同编号">{renewingContract.contractNo}</Descriptions.Item>
+              <Descriptions.Item label="租户">{renewingContract.tenant?.companyName}</Descriptions.Item>
+              <Descriptions.Item label="原租期">{renewingContract.startDate} ~ {renewingContract.endDate}</Descriptions.Item>
+              <Descriptions.Item label="原月租金">{renewingContract.monthlyRent?.toLocaleString()} 元</Descriptions.Item>
+            </Descriptions>
+          </div>
+        )}
+        <Form
+          form={renewForm}
+          layout="vertical"
+          onFinish={handleRenewSubmit}
+        >
+          <Form.Item
+            name="newEndDate"
+            label="新的结束日期"
+            rules={[{ required: true, message: '请选择新的结束日期' }]}
+          >
+            <DatePicker 
+              style={{ width: '100%' }} 
+              placeholder="请选择新的结束日期"
+              disabledDate={(current) => {
+                // 新结束日期必须晚于原合同结束日期
+                if (renewingContract?.endDate) {
+                  return current && current < dayjs(renewingContract.endDate).add(1, 'day');
+                }
+                return current && current < dayjs().add(1, 'day');
+              }}
+            />
+          </Form.Item>
+          <Form.Item
+            name="newMonthlyRent"
+            label="新的月租金(元)"
+            rules={[{ required: true, message: '请输入月租金' }]}
+          >
+            <InputNumber min={0} placeholder="请输入月租金" style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="description"
+            label="备注"
+          >
+            <TextArea rows={3} placeholder="请输入备注" />
+          </Form.Item>
+          <Form.Item style={{ textAlign: 'right', marginBottom: 0 }}>
+            <Button onClick={() => setRenewModalVisible(false)} style={{ marginRight: 8 }}>
+              取消
+            </Button>
+            <Button type="primary" htmlType="submit">
+              确定续约
             </Button>
           </Form.Item>
         </Form>

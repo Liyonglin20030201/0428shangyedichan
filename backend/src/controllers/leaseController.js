@@ -583,6 +583,83 @@ const getBillById = async (req, res) => {
   }
 };
 
+// 生成账单编号
+const generateBillNo = async () => {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  
+  const count = await Bill.count({
+    where: {
+      createdAt: {
+        [Op.between]: [new Date(year, date.getMonth(), 1), new Date(year, date.getMonth() + 1, 0)]
+      }
+    }
+  });
+  
+  return `ZD${year}${month}${String(count + 1).padStart(6, '0')}`;
+};
+
+// 手动创建账单
+const createBill = async (req, res) => {
+  try {
+    const { contractId, tenantId, billType, billPeriod, billDate, dueDate, amount, description } = req.body;
+
+    if (!tenantId || !billType || !billDate || !dueDate || !amount) {
+      return res.status(400).json({ message: '必填字段不能为空' });
+    }
+
+    if (parseFloat(amount) <= 0) {
+      return res.status(400).json({ message: '账单金额必须大于0' });
+    }
+
+    // 检查租户是否存在
+    if (tenantId) {
+      const tenant = await Tenant.findByPk(tenantId);
+      if (!tenant) {
+        return res.status(400).json({ message: '租户不存在' });
+      }
+    }
+
+    // 检查合同是否存在
+    if (contractId) {
+      const contract = await LeaseContract.findByPk(contractId);
+      if (!contract) {
+        return res.status(400).json({ message: '合同不存在' });
+      }
+    }
+
+    const billNo = await generateBillNo();
+
+    const bill = await Bill.create({
+      billNo,
+      contractId,
+      tenantId,
+      billType: billType || 'other',
+      billPeriod,
+      billDate,
+      dueDate,
+      amount,
+      paidAmount: 0,
+      unpaidAmount: amount,
+      status: 'unpaid',
+      description
+    });
+
+    const newBill = await Bill.findByPk(bill.id, {
+      include: [
+        { model: Tenant, as: 'billTenant' },
+        { model: LeaseContract, as: 'contract' }
+      ]
+    });
+
+    res.status(201).json({ message: '账单创建成功', data: newBill });
+  } catch (error) {
+    console.error('创建账单错误:', error);
+    res.status(500).json({ message: '服务器错误', error: error.message });
+  }
+};
+
 module.exports = {
   getTenants,
   getAllTenants,
@@ -596,5 +673,6 @@ module.exports = {
   renewContract,
   terminateContract,
   getBills,
-  getBillById
+  getBillById,
+  createBill
 };

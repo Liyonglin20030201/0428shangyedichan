@@ -23,7 +23,7 @@ import {
 } from 'antd';
 import { PlusOutlined, SearchOutlined, DollarOutlined, FileTextOutlined, UndoOutlined, EyeOutlined, RollbackOutlined } from '@ant-design/icons';
 import { financeApi, leaseApi } from '@/services/api';
-import { Payment, Invoice, Bill, Tenant } from '@/types';
+import { Payment, Invoice, Bill, Tenant, LeaseContract } from '@/types';
 import { useAuthStore } from '@/store';
 import dayjs from 'dayjs';
 
@@ -31,6 +31,26 @@ const { Title } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
+
+const billTypeNames: Record<string, string> = {
+  'rent': '租金',
+  'property_fee': '物业费',
+  'other': '其他'
+};
+
+const billStatusNames: Record<string, string> = {
+  'unpaid': '未付',
+  'partial_paid': '部分支付',
+  'paid': '已支付',
+  'overdue': '逾期'
+};
+
+const billStatusColors: Record<string, string> = {
+  'unpaid': 'error',
+  'partial_paid': 'warning',
+  'paid': 'success',
+  'overdue': 'error'
+};
 
 const paymentMethodNames: Record<string, string> = {
   'bank_transfer': '银行转账',
@@ -66,6 +86,14 @@ const FinancePage: React.FC = () => {
   const [invoiceForm] = Form.useForm();
   const [invoiceTenantId, setInvoiceTenantId] = useState<number | undefined>();
   const [paidPayments, setPaidPayments] = useState<Payment[]>([]);
+
+  // 账单状态
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [billPagination, setBillPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [billTenantId, setBillTenantId] = useState<number | undefined>();
+  const [billStatus, setBillStatus] = useState<string | undefined>();
+  const [billModalVisible, setBillModalVisible] = useState(false);
+  const [billForm] = Form.useForm();
 
   // 统计状态
   const [stats, setStats] = useState<any>(null);
@@ -169,12 +197,40 @@ const FinancePage: React.FC = () => {
     }
   };
 
+  // 获取账单列表
+  const fetchBills = async (page = 1, pageSize = 10) => {
+    setLoading(true);
+    try {
+      const params: any = { page, pageSize };
+      if (billTenantId) {
+        params.tenantId = billTenantId;
+      }
+      if (billStatus) {
+        params.status = billStatus;
+      }
+
+      const res = await leaseApi.getBills(params);
+      setBills(res.data);
+      setBillPagination({
+        current: res.page,
+        pageSize: res.pageSize,
+        total: res.total
+      });
+    } catch (error) {
+      console.error('获取账单列表失败:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // 标签页切换
   useEffect(() => {
     if (activeTab === 'payments') {
       fetchPayments();
     } else if (activeTab === 'invoices') {
       fetchInvoices();
+    } else if (activeTab === 'bills') {
+      fetchBills();
     } else if (activeTab === 'stats') {
       fetchStats();
     }
@@ -383,6 +439,92 @@ const FinancePage: React.FC = () => {
     }
   };
 
+  // 账单表格列
+  const billColumns = [
+    {
+      title: '账单编号',
+      dataIndex: 'billNo',
+      key: 'billNo'
+    },
+    {
+      title: '租户',
+      dataIndex: ['billTenant', 'companyName'],
+      key: 'tenant'
+    },
+    {
+      title: '账单类型',
+      dataIndex: 'billType',
+      key: 'billType',
+      render: (type: string) => (
+        <Tag color={type === 'rent' ? 'blue' : type === 'property_fee' ? 'green' : 'default'}>
+          {billTypeNames[type]}
+        </Tag>
+      )
+    },
+    {
+      title: '账单周期',
+      dataIndex: 'billPeriod',
+      key: 'billPeriod'
+    },
+    {
+      title: '金额(元)',
+      dataIndex: 'amount',
+      key: 'amount',
+      render: (v: number) => v?.toLocaleString() || 0
+    },
+    {
+      title: '已付(元)',
+      dataIndex: 'paidAmount',
+      key: 'paidAmount',
+      render: (v: number) => v?.toLocaleString() || 0
+    },
+    {
+      title: '未付(元)',
+      dataIndex: 'unpaidAmount',
+      key: 'unpaidAmount',
+      render: (v: number) => v?.toLocaleString() || 0
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: string) => (
+        <Tag color={billStatusColors[status]}>
+          {billStatusNames[status]}
+        </Tag>
+      )
+    },
+    {
+      title: '到期日期',
+      dataIndex: 'dueDate',
+      key: 'dueDate'
+    }
+  ];
+
+  // 账单操作
+  const handleAddBill = () => {
+    billForm.resetFields();
+    setBillModalVisible(true);
+  };
+
+  const handleBillSubmit = async (values: any) => {
+    try {
+      const data = {
+        ...values,
+        billDate: values.billDate.format('YYYY-MM-DD'),
+        dueDate: values.dueDate.format('YYYY-MM-DD')
+      };
+
+      await leaseApi.createBill(data);
+      message.success('账单创建成功');
+      setBillModalVisible(false);
+      fetchBills();
+    } catch (error) {
+      console.error('创建账单失败:', error);
+      message.error('创建账单失败');
+    }
+  };
+
   const tabItems = [
     {
       key: 'payments',
@@ -481,6 +623,67 @@ const FinancePage: React.FC = () => {
               showSizeChanger: true,
               showTotal: (total) => `共 ${total} 条`,
               onChange: (page, pageSize) => fetchInvoices(page, pageSize)
+            }}
+          />
+        </div>
+      )
+    },
+    {
+      key: 'bills',
+      label: '账单管理',
+      children: (
+        <div>
+          <Row style={{ marginBottom: 16 }} justify="space-between" align="middle">
+            <Col>
+              <Select
+                placeholder="选择租户"
+                allowClear
+                value={billTenantId}
+                onChange={(value) => setBillTenantId(value)}
+                style={{ width: 200, marginRight: 8 }}
+              >
+                {allTenants.map((tenant) => (
+                  <Option key={tenant.id} value={tenant.id}>
+                    {tenant.companyName}
+                  </Option>
+                ))}
+              </Select>
+              <Select
+                placeholder="选择状态"
+                allowClear
+                value={billStatus}
+                onChange={(value) => setBillStatus(value)}
+                style={{ width: 150, marginRight: 8 }}
+              >
+                {Object.entries(billStatusNames).map(([key, name]) => (
+                  <Option key={key} value={key}>
+                    {name}
+                  </Option>
+                ))}
+              </Select>
+              <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchBills()}>
+                查询
+              </Button>
+            </Col>
+            <Col>
+              {isFinance && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAddBill}>
+                  手动生成账单
+                </Button>
+              )}
+            </Col>
+          </Row>
+
+          <Table
+            columns={billColumns}
+            dataSource={bills}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              ...billPagination,
+              showSizeChanger: true,
+              showTotal: (total) => `共 ${total} 条`,
+              onChange: (page, pageSize) => fetchBills(page, pageSize)
             }}
           />
         </div>
@@ -786,6 +989,107 @@ const FinancePage: React.FC = () => {
           </Form.Item>
           <Form.Item style={{ textAlign: 'right', marginBottom: 0 }}>
             <Button onClick={() => setInvoiceModalVisible(false)} style={{ marginRight: 8 }}>
+              取消
+            </Button>
+            <Button type="primary" htmlType="submit">
+              确定
+            </Button>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 创建账单模态框 */}
+      <Modal
+        title="手动生成账单"
+        open={billModalVisible}
+        onCancel={() => setBillModalVisible(false)}
+        footer={null}
+        width={600}
+      >
+        <Form
+          form={billForm}
+          layout="vertical"
+          onFinish={handleBillSubmit}
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="tenantId"
+                label="租户"
+                rules={[{ required: true, message: '请选择租户' }]}
+              >
+                <Select placeholder="请选择租户">
+                  {allTenants.map((tenant) => (
+                    <Option key={tenant.id} value={tenant.id}>
+                      {tenant.companyName}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="billType"
+                label="账单类型"
+                rules={[{ required: true, message: '请选择账单类型' }]}
+              >
+                <Select placeholder="请选择账单类型">
+                  {Object.entries(billTypeNames).map(([key, name]) => (
+                    <Option key={key} value={key}>
+                      {name}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="billDate"
+                label="账单日期"
+                rules={[{ required: true, message: '请选择账单日期' }]}
+              >
+                <DatePicker style={{ width: '100%' }} placeholder="请选择账单日期" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="dueDate"
+                label="到期日期"
+                rules={[{ required: true, message: '请选择到期日期' }]}
+              >
+                <DatePicker style={{ width: '100%' }} placeholder="请选择到期日期" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="billPeriod"
+                label="账单周期"
+              >
+                <Input placeholder="例如：2024-01" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="amount"
+                label="账单金额(元)"
+                rules={[{ required: true, message: '请输入账单金额' }]}
+              >
+                <InputNumber min={0} placeholder="请输入账单金额" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item
+            name="description"
+            label="备注"
+          >
+            <TextArea rows={3} placeholder="请输入备注" />
+          </Form.Item>
+          <Form.Item style={{ textAlign: 'right', marginBottom: 0 }}>
+            <Button onClick={() => setBillModalVisible(false)} style={{ marginRight: 8 }}>
               取消
             </Button>
             <Button type="primary" htmlType="submit">
