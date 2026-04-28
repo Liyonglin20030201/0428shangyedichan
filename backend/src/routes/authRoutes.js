@@ -1,0 +1,15 @@
+const express = require('express');
+const router = express.Router();
+const authController = require('../controllers/authController');
+const { authenticateToken } = require('../middleware/auth');
+
+// 登录
+router.post('/login', authController.login);
+
+// 获取当前用户信息（需要认证）
+router.get('/me', authenticateToken, authController.getCurrentUser);
+
+// 修改密码（需要认证）
+router.put('/change-password', authenticateToken, authController.changePassword);
+
+module.exports = router;
