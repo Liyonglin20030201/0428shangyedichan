@@ -103,6 +103,10 @@ WorkOrder.belongsTo(User, { foreignKey: 'reporterId', as: 'reporter' });
 User.hasMany(WorkOrder, { foreignKey: 'assigneeId', as: 'assigneeOrders' });
 WorkOrder.belongsTo(User, { foreignKey: 'assigneeId', as: 'assignee' });
 
+// 租户与用户(租户账户): 一对多
+Tenant.hasMany(User, { foreignKey: 'tenantId', as: 'tenantUsers' });
+User.belongsTo(Tenant, { foreignKey: 'tenantId', as: 'tenant' });
+
 // ==================== 停车管理关联 ====================
 
 // 楼盘与车位: 一对多

@@ -132,6 +132,13 @@ const getAnnouncements = async (req, res) => {
       ];
     }
 
+    if (req.user?.role === 'tenant' && req.user?.tenantId) {
+      whereClause[Op.and] = Sequelize.literal(`(
+        targetType = 'all' OR
+        (targetType = 'tenant' AND JSON_CONTAINS(targetIds, '${req.user.tenantId}'))
+      )`);
+    }
+
     const { count, rows } = await Announcement.findAndCountAll({
       where: whereClause,
       include: [
@@ -282,6 +289,11 @@ const getMessages = async (req, res) => {
       ];
     }
 
+    if (req.user?.role === 'tenant' && req.user?.tenantId) {
+      whereClause.receiverType = 'tenant';
+      whereClause.receiverId = req.user.tenantId;
+    }
+
     const { count, rows } = await Message.findAndCountAll({
       where: whereClause,
       include: [
@@ -365,6 +377,10 @@ const getFeedbacks = async (req, res) => {
         { title: { [Op.like]: `%${keyword}%` } },
         { content: { [Op.like]: `%${keyword}%` } }
       ];
+    }
+
+    if (req.user?.role === 'tenant' && req.user?.tenantId) {
+      whereClause.tenantId = req.user.tenantId;
     }
 
     const { count, rows } = await Feedback.findAndCountAll({
@@ -673,15 +689,31 @@ const getNotifications = async (req, res) => {
 
 const getMessageStats = async (req, res) => {
   try {
-    const unreadCount = await Message.count({ where: { isRead: false } });
-    const unconfirmedCount = await Message.count({ where: { isConfirmed: false, requireConfirmation: true } });
+    const messageWhere = {};
+    const feedbackWhere = {};
+    const notificationWhere = {};
+
+    if (req.user?.role === 'tenant' && req.user?.tenantId) {
+      messageWhere.receiverType = 'tenant';
+      messageWhere.receiverId = req.user.tenantId;
+      
+      feedbackWhere.tenantId = req.user.tenantId;
+      
+      notificationWhere.receiverType = 'tenant';
+      notificationWhere.receiverId = req.user.tenantId;
+    }
+
+    const unreadCount = await Message.count({ where: { ...messageWhere, isRead: false } });
+    const unconfirmedCount = await Message.count({ 
+      where: { ...messageWhere, isConfirmed: false, requireConfirmation: true } 
+    });
     
-    const pendingFeedback = await Feedback.count({ where: { status: 'pending' } });
-    const assignedFeedback = await Feedback.count({ where: { status: 'assigned' } });
-    const processingFeedback = await Feedback.count({ where: { status: 'processing' } });
+    const pendingFeedback = await Feedback.count({ where: { ...feedbackWhere, status: 'pending' } });
+    const assignedFeedback = await Feedback.count({ where: { ...feedbackWhere, status: 'assigned' } });
+    const processingFeedback = await Feedback.count({ where: { ...feedbackWhere, status: 'processing' } });
     
-    const pendingNotification = await Notification.count({ where: { status: 'pending' } });
-    const failedNotification = await Notification.count({ where: { status: 'failed' } });
+    const pendingNotification = await Notification.count({ where: { ...notificationWhere, status: 'pending' } });
+    const failedNotification = await Notification.count({ where: { ...notificationWhere, status: 'failed' } });
 
     res.json({
       messages: {

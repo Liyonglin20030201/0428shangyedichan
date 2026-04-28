@@ -2,9 +2,10 @@ export interface User {
   id: number;
   username: string;
   name: string;
-  role: 'admin' | 'finance' | 'property';
+  role: 'admin' | 'finance' | 'property' | 'tenant';
   phone?: string;
   email?: string;
+  tenantId?: number;
   status: number;
   createdAt?: string;
   updatedAt?: string;

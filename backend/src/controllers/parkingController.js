@@ -364,6 +364,57 @@ const createParkingLease = async (req, res) => {
 
     await space.update({ status: 'occupied_monthly' }, { transaction });
 
+    const parkingFee = monthlyFee || space.monthlyFee;
+    if (parkingFee && parkingFee > 0) {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = today.getMonth();
+      const billPeriod = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+      const existingBill = await Bill.findOne({
+        where: {
+          tenantId,
+          billType: 'parking_fee',
+          billPeriod,
+          description: { [Op.like]: `%${leaseNo}%` }
+        },
+        transaction
+      });
+
+      if (!existingBill) {
+        const billCount = await Bill.count({
+          where: {
+            createdAt: {
+              [Op.between]: [new Date(year, month, 1), new Date(year, month + 1, 0)]
+            }
+          },
+          transaction
+        });
+
+        const billNo = `ZD${year}${String(month + 1).padStart(2, '0')}${String(billCount + 1).padStart(6, '0')}`;
+
+        const billDate = new Date();
+        const dueDate = new Date(year, month + 1, 5);
+
+        await Bill.create({
+          billNo,
+          contractId: null,
+          tenantId,
+          billType: 'parking_fee',
+          billPeriod,
+          billDate,
+          dueDate,
+          amount: parkingFee,
+          paidAmount: 0,
+          unpaidAmount: parkingFee,
+          status: 'unpaid',
+          description: `月租停车费 - ${leaseNo} - 车位 ${space.spaceNo || 'N/A'}`
+        }, { transaction });
+
+        console.log(`[停车月租] 已为月租 ${leaseNo} 生成账单 ${billNo}，金额: ${parkingFee} 元`);
+      }
+    }
+
     await transaction.commit();
 
     const newLease = await ParkingLease.findByPk(lease.id, {

@@ -29,7 +29,7 @@ Bill.init(
     billType: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      comment: '账单类型: rent-租金, property_fee-物业费, other-其他'
+      comment: '账单类型: rent-租金, property_fee-物业费, parking_fee-停车费, energy_fee-能耗费, other-其他'
     },
     billPeriod: {
       type: DataTypes.STRING(20),

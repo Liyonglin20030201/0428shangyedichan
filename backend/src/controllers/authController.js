@@ -38,7 +38,8 @@ const login = async (req, res) => {
         name: user.name,
         role: user.role,
         phone: user.phone,
-        email: user.email
+        email: user.email,
+        tenantId: user.tenantId
       }
     });
   } catch (error) {
@@ -57,7 +58,8 @@ const getCurrentUser = async (req, res) => {
         name: req.user.name,
         role: req.user.role,
         phone: req.user.phone,
-        email: req.user.email
+        email: req.user.email,
+        tenantId: req.user.tenantId
       }
     });
   } catch (error) {

@@ -14,6 +14,8 @@ const parkingRoutes = require('./routes/parkingRoutes');
 const energyRoutes = require('./routes/energyRoutes');
 const announcementRoutes = require('./routes/announcementRoutes');
 
+const { initScheduler } = require('./utils/scheduler');
+
 const { User } = require('./models');
 const bcrypt = require('bcryptjs');
 
@@ -93,6 +95,9 @@ const startServer = async () => {
 
     // 初始化管理员
     await initAdminUser();
+
+    // 初始化定时任务
+    initScheduler();
 
     // 启动服务器
     app.listen(PORT, () => {

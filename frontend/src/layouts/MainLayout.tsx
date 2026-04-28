@@ -25,7 +25,8 @@ const { Text } = Typography;
 const roleMap: Record<string, string> = {
   admin: '管理员',
   finance: '财务',
-  property: '物业运营'
+  property: '物业运营',
+  tenant: '租户'
 };
 
 const MainLayout: React.FC = () => {
@@ -36,6 +37,21 @@ const MainLayout: React.FC = () => {
   const location = useLocation();
 
   const getMenuItems = () => {
+    if (user?.role === 'tenant') {
+      return [
+        {
+          key: '/dashboard',
+          icon: <DashboardOutlined />,
+          label: '我的首页'
+        },
+        {
+          key: '/announcements',
+          icon: <BellOutlined />,
+          label: '消息中心'
+        }
+      ];
+    }
+
     const items = [
       {
         key: '/dashboard',
@@ -79,7 +95,6 @@ const MainLayout: React.FC = () => {
       }
     ];
 
-    // 只有管理员可以看到用户管理
     if (user?.role === 'admin') {
       items.push({
         key: '/users',

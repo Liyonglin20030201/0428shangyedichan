@@ -32,10 +32,15 @@ User.init(
       comment: '姓名'
     },
     role: {
-      type: DataTypes.ENUM('admin', 'finance', 'property'),
+      type: DataTypes.ENUM('admin', 'finance', 'property', 'tenant'),
       allowNull: false,
       defaultValue: 'property',
-      comment: '角色: admin-管理员, finance-财务, property-物业运营'
+      comment: '角色: admin-管理员, finance-财务, property-物业运营, tenant-租户'
+    },
+    tenantId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      comment: '关联租户ID（仅租户角色使用）'
     },
     phone: {
       type: DataTypes.STRING(20),
